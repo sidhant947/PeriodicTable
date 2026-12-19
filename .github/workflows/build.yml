@@ -35,6 +35,7 @@ jobs:
         run: |
           flutter pub get
           sed -i -e 's/-Wl,/-Wl,--build-id=none,/' ${PUB_CACHE}/hosted/*/jni-*/src/CMakeLists.txt
+          flutter doctor -v
 
       - name: Setup Keystore
         run: |

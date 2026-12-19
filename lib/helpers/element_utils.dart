@@ -34,13 +34,31 @@ const _categoryPalette = <String, (Color, Color)>{
   'Actinide': (Color(0xFF9F1239), Color(0xFFFB7185)),
 };
 
+final Map<String, (CategoryColors, CategoryColors)> _cachedCategoryColors = {
+  for (final entry in _categoryPalette.entries)
+    entry.key: (
+      CategoryColors.fromPrimary(entry.value.$1),
+      CategoryColors.fromPrimary(entry.value.$2),
+    ),
+};
+
+const (CategoryColors, CategoryColors) _fallbackCategoryColors = (
+  CategoryColors(
+    primary: Color(0xFF475569),
+    background: Color(0x26475569),
+    border: Color(0x66475569),
+  ),
+  CategoryColors(
+    primary: Color(0xFF94A3B8),
+    background: Color(0x2694A3B8),
+    border: Color(0x6694A3B8),
+  ),
+);
+
 CategoryColors getCategoryColors(String category, Brightness brightness) {
   final (light, dark) =
-      _categoryPalette[category] ??
-      const (Color(0xFF475569), Color(0xFF94A3B8));
-  return CategoryColors.fromPrimary(
-    brightness == Brightness.dark ? dark : light,
-  );
+      _cachedCategoryColors[category] ?? _fallbackCategoryColors;
+  return brightness == Brightness.dark ? dark : light;
 }
 
 Color getCategoryColor(String category, Brightness brightness) =>

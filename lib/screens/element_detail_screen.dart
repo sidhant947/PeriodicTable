@@ -52,7 +52,6 @@ class _ElementDetailScreenState extends State<ElementDetailScreen> {
         title: Text(currentElement.name),
         centerTitle: true,
         scrolledUnderElevation: 0,
-        backgroundColor: Colors.transparent,
         actions: [
           IconButton(
             icon: const Icon(Icons.chevron_left),
@@ -96,7 +95,7 @@ class _ElementDetailContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final catColor = getCategoryColor(element.category, theme.brightness);
+    final colors = getCategoryColors(element.category, theme.brightness);
     final phaseIcon = getPhaseIcon(element.phase);
 
     final physicalProperties = [
@@ -122,8 +121,9 @@ class _ElementDetailContent extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
+              color: colors.background,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: catColor, width: 1.5),
+              border: Border.all(color: colors.border, width: 1.5),
             ),
             child: Column(
               children: [
@@ -136,15 +136,16 @@ class _ElementDetailContent extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
+                        color: colors.background,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: catColor),
+                        border: Border.all(color: colors.border),
                       ),
                       child: Text(
                         'No. ${element.number}',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,
-                          color: catColor,
+                          color: colors.primary,
                         ),
                       ),
                     ),
@@ -164,7 +165,7 @@ class _ElementDetailContent extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 72,
                     fontWeight: FontWeight.bold,
-                    color: catColor,
+                    color: colors.primary,
                     letterSpacing: -1,
                   ),
                 ),
@@ -176,77 +177,24 @@ class _ElementDetailContent extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: catColor),
-                      ),
-                      child: Text(
-                        element.classification,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: catColor,
-                        ),
-                      ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.background,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Text(
+                    element.category,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.primary,
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: catColor),
-                      ),
-                      child: Text(
-                        element.category,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: catColor,
-                        ),
-                      ),
-                    ),
-                    if (element.phase.isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              phaseIcon,
-                              size: 14,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              element.phase,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -259,7 +207,7 @@ class _ElementDetailContent extends StatelessWidget {
                   icon: phaseIcon,
                   title: 'State',
                   value: element.phase.isEmpty ? 'Unknown' : element.phase,
-                  color: catColor,
+                  colors: colors,
                 ),
               ),
               const SizedBox(width: 8),
@@ -268,7 +216,7 @@ class _ElementDetailContent extends StatelessWidget {
                   icon: Icons.layers_outlined,
                   title: 'Block',
                   value: element.block.isEmpty ? 'Unknown' : element.block,
-                  color: catColor,
+                  colors: colors,
                 ),
               ),
             ],
@@ -278,7 +226,7 @@ class _ElementDetailContent extends StatelessWidget {
             icon: Icons.calendar_today_outlined,
             title: 'Discovered',
             value: element.year.isEmpty ? 'Antiquity' : element.year,
-            color: catColor,
+            colors: colors,
           ),
           const SizedBox(height: 8),
           _QuickFactCard(
@@ -287,7 +235,7 @@ class _ElementDetailContent extends StatelessWidget {
             value: element.discoveredBy.isEmpty
                 ? 'Unknown'
                 : element.discoveredBy,
-            color: catColor,
+            colors: colors,
             maxLines: 3,
           ),
           if (element.summary.isNotEmpty) ...[
@@ -376,7 +324,7 @@ class _ElementDetailContent extends StatelessWidget {
                 child: Column(
                   children: [
                     for (final isotope in element.isotopes)
-                      _IsotopeRow(isotope: isotope, catColor: catColor),
+                      _IsotopeRow(isotope: isotope, colors: colors),
                   ],
                 ),
               ),
@@ -409,14 +357,14 @@ class _QuickFactCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String value;
-  final Color color;
+  final CategoryColors colors;
   final int? maxLines;
 
   const _QuickFactCard({
     required this.icon,
     required this.title,
     required this.value,
-    required this.color,
+    required this.colors,
     this.maxLines = 1,
   });
 
@@ -427,13 +375,14 @@ class _QuickFactCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
+        color: colors.background,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color),
+        border: Border.all(color: colors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, size: 20, color: color),
+          Icon(icon, size: 20, color: colors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -517,7 +466,7 @@ class _PropertyRow extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             flex: 3,
-            child: Text(
+            child: SelectableText(
               value,
               textAlign: TextAlign.end,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -531,9 +480,9 @@ class _PropertyRow extends StatelessWidget {
 
 class _IsotopeRow extends StatelessWidget {
   final IsotopeData isotope;
-  final Color catColor;
+  final CategoryColors colors;
 
-  const _IsotopeRow({required this.isotope, required this.catColor});
+  const _IsotopeRow({required this.isotope, required this.colors});
 
   String _formatAbundance(double? abundance) {
     if (abundance == null) return 'Synthetic / Trace';
@@ -556,15 +505,16 @@ class _IsotopeRow extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
+              color: colors.background,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: catColor),
+              border: Border.all(color: colors.border),
             ),
             child: Text(
               '${isotope.symbol}-${isotope.massNumber}',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: catColor,
+                color: colors.primary,
               ),
             ),
           ),

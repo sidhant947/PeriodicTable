@@ -4,8 +4,19 @@ import '../data/elements.dart';
 import 'element_utils.dart';
 import '../screens/element_detail_screen.dart';
 
-class PeriodicTableView extends StatelessWidget {
+class PeriodicTableView extends StatefulWidget {
   const PeriodicTableView({super.key});
+
+  @override
+  State<PeriodicTableView> createState() => _PeriodicTableViewState();
+}
+
+class _PeriodicTableViewState extends State<PeriodicTableView> {
+  static const double _tableHeight = 632;
+  final TransformationController _transformationController =
+      TransformationController();
+  bool _initializedScale = false;
+  double _lastMaxHeight = _tableHeight;
 
   static (int, int) _getCoords(int z) => switch (z) {
     1 => (0, 0),
@@ -37,15 +48,45 @@ class PeriodicTableView extends StatelessWidget {
     for (final el in elementsData) _getCoords(el.number): el,
   };
 
+  double _fitScale(double availableHeight) =>
+      (availableHeight / _tableHeight).clamp(0.3, 1.0);
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
+
+  void _resetZoom() {
+    final scale = _fitScale(_lastMaxHeight);
+    _transformationController.value = Matrix4.diagonal3Values(scale, scale, 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return InteractiveViewer(
-      constrained: false,
-      boundaryMargin: const EdgeInsets.all(32),
-      minScale: 0.3,
-      maxScale: 2.5,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _lastMaxHeight = constraints.maxHeight;
+        if (!_initializedScale && constraints.maxHeight.isFinite) {
+          _initializedScale = true;
+          final scale = _fitScale(constraints.maxHeight);
+          _transformationController.value = Matrix4.diagonal3Values(
+            scale,
+            scale,
+            1,
+          );
+        }
+
+        return GestureDetector(
+          onDoubleTap: _resetZoom,
+          child: InteractiveViewer(
+        transformationController: _transformationController,
+        constrained: false,
+        boundaryMargin: const EdgeInsets.all(32),
+        minScale: 0.3,
+        maxScale: 2.5,
       child: RepaintBoundary(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -118,11 +159,13 @@ class PeriodicTableView extends StatelessWidget {
                             range: '57-71',
                             label: 'La-Lu',
                             category: 'Lanthanide',
+                            targetNumber: 57,
                           ),
                           (6, 2) => const _TablePlaceholderCell(
                             range: '89-103',
                             label: 'Ac-Lr',
                             category: 'Actinide',
+                            targetNumber: 89,
                           ),
                           _ => const SizedBox(width: 58, height: 58),
                         };
@@ -140,6 +183,9 @@ class PeriodicTableView extends StatelessWidget {
           ),
         ),
       ),
+    ),
+    );
+      },
     );
   }
 }
@@ -153,71 +199,70 @@ class _TableElementCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = getCategoryColors(element.category, theme.brightness);
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
-    return Material(
-      color: colors.background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(6),
-        // side: BorderSide(color: colors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => ElementDetailScreen(element: element),
-            ),
-          );
-        },
-        child: SizedBox(
-          width: 58,
-          height: 58,
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 52,
-                    child: Text(
-                      '${element.number}',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    element.symbol,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: colors.primary,
-                    ),
-                  ),
-                  SizedBox(
-                    width: 52,
-                    child: Text(
-                      element.name,
-                      maxLines: 1,
-                      // overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 52,
+          child: Text(
+            '${element.number}',
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              color: colors.primary,
             ),
           ),
         ),
+        Text(
+          element.symbol,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: colors.primary,
+          ),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text(
+            element.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.w600,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ElementDetailScreen(element: element),
+          ),
+        );
+      },
+      child: Container(
+        width: 58,
+        height: 58,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: colors.border),
+        ),
+        child: largeText
+            ? FittedBox(fit: BoxFit.scaleDown, child: content)
+            : content,
       ),
     );
   }
@@ -227,52 +272,68 @@ class _TablePlaceholderCell extends StatelessWidget {
   final String range;
   final String label;
   final String category;
+  final int targetNumber;
 
   const _TablePlaceholderCell({
     required this.range,
     required this.label,
     required this.category,
+    required this.targetNumber,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = getCategoryColors(category, theme.brightness);
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
-    return Container(
-      width: 58,
-      height: 58,
-      decoration: BoxDecoration(
-        color: colors.background,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.border),
-      ),
-      padding: const EdgeInsets.all(2),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              range,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: colors.primary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+    final content = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          range,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: colors.primary,
+          ),
         ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                ElementDetailScreen(element: elementsData[targetNumber - 1]),
+          ),
+        );
+      },
+      child: Container(
+        width: 58,
+        height: 58,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: colors.border),
+        ),
+        child: largeText
+            ? FittedBox(fit: BoxFit.scaleDown, child: content)
+            : content,
       ),
     );
   }

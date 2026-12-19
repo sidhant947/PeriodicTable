@@ -57,6 +57,7 @@ class PeriodicTableApp extends StatelessWidget {
       ),
       cardTheme: CardThemeData(color: card, elevation: 0),
       drawerTheme: DrawerThemeData(backgroundColor: drawerBg),
+      splashFactory: InkRipple.splashFactory,
       useMaterial3: true,
     );
   }
