@@ -21,6 +21,18 @@ class CategoryColors {
   }
 }
 
+const elementCategories = <String>[
+  'Alkali Metal',
+  'Alkaline Earth Metal',
+  'Transition Metal',
+  'Post-Transition Metal',
+  'Metalloid',
+  'Reactive Non-Metal',
+  'Noble Gas',
+  'Lanthanide',
+  'Actinide',
+];
+
 const _categoryPalette = <String, (Color, Color)>{
   'Alkali Metal': (Color(0xFFDC2626), Color(0xFFF87171)),
   'Alkaline Earth Metal': (Color(0xFFD97706), Color(0xFFFBBF24)),
@@ -70,3 +82,66 @@ IconData getPhaseIcon(String phase) => switch (phase.toLowerCase()) {
   'solid' => Icons.terrain_outlined,
   _ => Icons.science_outlined,
 };
+
+int getElementPeriod(int number) => switch (number) {
+  <= 2 => 1,
+  <= 10 => 2,
+  <= 18 => 3,
+  <= 36 => 4,
+  <= 54 => 5,
+  <= 86 => 6,
+  _ => 7,
+};
+
+final _nonNumericRegex = RegExp(r'[^0-9.]');
+
+int? estimateNeutrons(int number, String atomicMass) {
+  final cleaned = atomicMass.replaceAll(_nonNumericRegex, '');
+  final mass = double.tryParse(cleaned);
+  if (mass == null) return null;
+  final neutrons = mass.round() - number;
+  return neutrons >= 0 ? neutrons : null;
+}
+
+const _aufbauSubshells = <(int, int)>[
+  (1, 2), (2, 2), (2, 6), (3, 2), (3, 6), (4, 2), (3, 10), (4, 6),
+  (5, 2), (4, 10), (5, 6), (6, 2), (4, 14), (5, 10), (6, 6), (7, 2),
+  (5, 14), (6, 10), (7, 6),
+];
+
+const _shellExceptions = <int, List<int>>{
+  24: [2, 8, 13, 1],
+  29: [2, 8, 18, 1],
+  41: [2, 8, 18, 12, 1],
+  42: [2, 8, 18, 13, 1],
+  44: [2, 8, 18, 15, 1],
+  45: [2, 8, 18, 16, 1],
+  46: [2, 8, 18, 18],
+  47: [2, 8, 18, 18, 1],
+  57: [2, 8, 18, 18, 9, 2],
+  58: [2, 8, 18, 19, 9, 2],
+  64: [2, 8, 18, 25, 9, 2],
+  78: [2, 8, 18, 32, 17, 1],
+  79: [2, 8, 18, 32, 18, 1],
+  89: [2, 8, 18, 32, 18, 9, 2],
+  90: [2, 8, 18, 32, 18, 10, 2],
+  91: [2, 8, 18, 32, 20, 9, 2],
+  92: [2, 8, 18, 32, 21, 9, 2],
+  93: [2, 8, 18, 32, 22, 9, 2],
+  96: [2, 8, 18, 32, 25, 9, 2],
+  103: [2, 8, 18, 32, 32, 8, 3],
+};
+
+String getElectronShells(int number) {
+  final override = _shellExceptions[number];
+  if (override != null) return override.join(', ');
+  final shells = List<int>.filled(7, 0);
+  var remaining = number;
+  for (final (shell, capacity) in _aufbauSubshells) {
+    if (remaining <= 0) break;
+    final take = remaining < capacity ? remaining : capacity;
+    shells[shell - 1] += take;
+    remaining -= take;
+  }
+  return shells.where((count) => count > 0).join(', ');
+}

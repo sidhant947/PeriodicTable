@@ -15,7 +15,7 @@ class ElementDetailScreen extends StatefulWidget {
 
 class _ElementDetailScreenState extends State<ElementDetailScreen> {
   late final PageController _pageController;
-  late int _currentIndex;
+  late final ValueNotifier<int> _currentIndex;
 
   @override
   void initState() {
@@ -23,13 +23,15 @@ class _ElementDetailScreenState extends State<ElementDetailScreen> {
     final initialIndex = elementsData.indexWhere(
       (e) => e.number == widget.element.number,
     );
-    _currentIndex = initialIndex >= 0 ? initialIndex : 0;
-    _pageController = PageController(initialPage: _currentIndex);
+    final startIndex = initialIndex >= 0 ? initialIndex : 0;
+    _currentIndex = ValueNotifier<int>(startIndex);
+    _pageController = PageController(initialPage: startIndex);
   }
 
   @override
   void dispose() {
     _pageController.dispose();
+    _currentIndex.dispose();
     super.dispose();
   }
 
@@ -45,34 +47,41 @@ class _ElementDetailScreenState extends State<ElementDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentElement = elementsData[_currentIndex];
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(currentElement.name),
+        title: ValueListenableBuilder<int>(
+          valueListenable: _currentIndex,
+          builder: (context, index, _) => Text(elementsData[index].name),
+        ),
         centerTitle: true,
         scrolledUnderElevation: 0,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left),
-            tooltip: 'Previous element',
-            onPressed:
-                _currentIndex > 0 ? () => _goTo(_currentIndex - 1) : null,
-          ),
-          IconButton(
-            icon: const Icon(Icons.chevron_right),
-            tooltip: 'Next element',
-            onPressed:
-                _currentIndex < elementsData.length - 1
-                    ? () => _goTo(_currentIndex + 1)
-                    : null,
+          ValueListenableBuilder<int>(
+            valueListenable: _currentIndex,
+            builder: (context, index, _) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left),
+                  tooltip: 'Previous element',
+                  onPressed: index > 0 ? () => _goTo(index - 1) : null,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right),
+                  tooltip: 'Next element',
+                  onPressed: index < elementsData.length - 1
+                      ? () => _goTo(index + 1)
+                      : null,
+                ),
+              ],
+            ),
           ),
         ],
       ),
       body: PageView.builder(
         controller: _pageController,
         itemCount: elementsData.length,
-        onPageChanged: (index) => setState(() => _currentIndex = index),
+        onPageChanged: (index) => _currentIndex.value = index,
         itemBuilder: (context, index) =>
             _ElementDetailContent(element: elementsData[index]),
       ),
@@ -106,18 +115,28 @@ class _ElementDetailContent extends StatelessWidget {
       ('Boiling Point', element.boilingPoint),
     ];
 
+    final neutrons = estimateNeutrons(element.number, element.atomicMass);
     final atomicProperties = [
+      ('Period', '${getElementPeriod(element.number)}'),
       ('Classification', element.classification),
       ('Category', element.category),
       ('Chemical Group', element.group),
+      ('Protons', '${element.number}'),
+      ('Electrons', '${element.number}'),
+      ('Neutrons (avg)', neutrons == null ? '' : '$neutrons'),
+      ('Electrons per Shell', getElectronShells(element.number)),
       ('Electron Configuration', element.electronConfig),
+      ('Oxidation States', element.oxidationStates),
       ('Electronegativity', element.electronegativity),
+      ('Ionization Energy', element.ionizationEnergy),
+      ('Atomic Radius', element.atomicRadius),
       ('Orbital Block', element.block),
     ];
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    return SelectionArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -269,46 +288,14 @@ class _ElementDetailContent extends StatelessWidget {
             title: 'Physical Properties',
           ),
           const SizedBox(height: 8),
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  for (final (label, value) in physicalProperties)
-                    if (value.isNotEmpty && !value.startsWith('---'))
-                      _PropertyRow(label: label, value: value),
-                ],
-              ),
-            ),
-          ),
+          _PropertyCard(properties: physicalProperties),
           const SizedBox(height: 20),
           _SectionHeader(
             icon: Icons.bubble_chart_outlined,
             title: 'Atomic & Chemical Structure',
           ),
           const SizedBox(height: 8),
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHighest,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                children: [
-                  for (final (label, value) in atomicProperties)
-                    if (value.isNotEmpty && !value.startsWith('---'))
-                      _PropertyRow(label: label, value: value),
-                ],
-              ),
-            ),
-          ),
+          _PropertyCard(properties: atomicProperties),
           if (element.isotopes.isNotEmpty) ...[
             const SizedBox(height: 20),
             _SectionHeader(icon: Icons.grain_outlined, title: 'Isotopes'),
@@ -324,7 +311,11 @@ class _ElementDetailContent extends StatelessWidget {
                 child: Column(
                   children: [
                     for (final isotope in element.isotopes)
-                      _IsotopeRow(isotope: isotope, colors: colors),
+                      _IsotopeRow(
+                        isotope: isotope,
+                        atomicNumber: element.number,
+                        colors: colors,
+                      ),
                   ],
                 ),
               ),
@@ -349,7 +340,8 @@ class _ElementDetailContent extends StatelessWidget {
           ],
           const SizedBox(height: 16),
         ],
-      );
+      ),
+    );
   }
 }
 
@@ -439,6 +431,43 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+class _PropertyCard extends StatelessWidget {
+  final List<(String, String)> properties;
+
+  const _PropertyCard({required this.properties});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final items = [
+      for (final (label, value) in properties)
+        if (value.isNotEmpty && !value.startsWith('---')) (label, value),
+    ];
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.surfaceContainerHighest,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Column(
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
+                ),
+              _PropertyRow(label: items[i].$1, value: items[i].$2),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PropertyRow extends StatelessWidget {
   final String label;
   final String value;
@@ -448,41 +477,45 @@ class _PropertyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 2,
-            child: Text(
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
               label,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 3,
-            child: SelectableText(
+            const SizedBox(height: 2),
+            Text(
               value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _IsotopeRow extends StatelessWidget {
+  static final _trailingZeros = RegExp(r'0*$');
+  static final _trailingDot = RegExp(r'\.$');
+
   final IsotopeData isotope;
+  final int atomicNumber;
   final CategoryColors colors;
 
-  const _IsotopeRow({required this.isotope, required this.colors});
+  const _IsotopeRow({
+    required this.isotope,
+    required this.atomicNumber,
+    required this.colors,
+  });
 
   String _formatAbundance(double? abundance) {
     if (abundance == null) return 'Synthetic / Trace';
@@ -490,14 +523,20 @@ class _IsotopeRow extends StatelessWidget {
     if (pct == 100.0) return '100%';
     final str = pct.toStringAsFixed(6);
     final trimmed = str
-        .replaceAll(RegExp(r'0*$'), '')
-        .replaceAll(RegExp(r'\.$'), '');
+        .replaceAll(_trailingZeros, '')
+        .replaceAll(_trailingDot, '');
     return '$trimmed%';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final neutrons = isotope.massNumber - atomicNumber;
+    final details = [
+      'Neutrons: $neutrons',
+      'Abundance: ${_formatAbundance(isotope.abundance)}',
+      if (isotope.halfLife != null) 'Half-life: ${isotope.halfLife}',
+    ].join(' • ');
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
@@ -531,7 +570,7 @@ class _IsotopeRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Abundance: ${_formatAbundance(isotope.abundance)}',
+                  details,
                   style: TextStyle(
                     fontSize: 11,
                     color: theme.colorScheme.onSurfaceVariant,

@@ -12,11 +12,14 @@ class PeriodicTableView extends StatefulWidget {
 }
 
 class _PeriodicTableViewState extends State<PeriodicTableView> {
-  static const double _tableHeight = 632;
+  static const double _tableHeight = 668;
+  static const double _cellWidth = 64;
+  static const double _cellHeight = 62;
   final TransformationController _transformationController =
       TransformationController();
   bool _initializedScale = false;
   double _lastMaxHeight = _tableHeight;
+  String? _selectedCategory;
 
   static (int, int) _getCoords(int z) => switch (z) {
     1 => (0, 0),
@@ -62,26 +65,84 @@ class _PeriodicTableViewState extends State<PeriodicTableView> {
     _transformationController.value = Matrix4.diagonal3Values(scale, scale, 1);
   }
 
+  Widget _buildCategoryLegend(ThemeData theme) {
+    final navBg =
+        theme.navigationBarTheme.backgroundColor ??
+        theme.colorScheme.surfaceContainer;
+    return Material(
+      color: navBg,
+      child: SizedBox(
+        height: 48,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          itemCount: elementCategories.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 6),
+          itemBuilder: (context, index) {
+            final category = elementCategories[index];
+            final selected = _selectedCategory == category;
+            final colors = getCategoryColors(category, theme.brightness);
+            return FilterChip(
+              selected: selected,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              shape: const StadiumBorder(),
+              backgroundColor: Colors.transparent,
+              selectedColor: colors.background,
+              side: BorderSide(
+                color: selected ? colors.border : Colors.transparent,
+              ),
+              avatar: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              label: Text(
+                category,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+              onSelected: (_) => setState(
+                () => _selectedCategory = selected ? null : category,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final brightness = theme.brightness;
+    final onSurfaceVariant = theme.colorScheme.onSurfaceVariant;
+    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _lastMaxHeight = constraints.maxHeight;
-        if (!_initializedScale && constraints.maxHeight.isFinite) {
-          _initializedScale = true;
-          final scale = _fitScale(constraints.maxHeight);
-          _transformationController.value = Matrix4.diagonal3Values(
-            scale,
-            scale,
-            1,
-          );
-        }
+    return Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              _lastMaxHeight = constraints.maxHeight;
+              if (!_initializedScale && constraints.maxHeight.isFinite) {
+                _initializedScale = true;
+                final scale = _fitScale(constraints.maxHeight);
+                _transformationController.value = Matrix4.diagonal3Values(
+                  scale,
+                  scale,
+                  1,
+                );
+              }
 
-        return GestureDetector(
-          onDoubleTap: _resetZoom,
-          child: InteractiveViewer(
+              return GestureDetector(
+                onDoubleTap: _resetZoom,
+                child: InteractiveViewer(
         transformationController: _transformationController,
         constrained: false,
         boundaryMargin: const EdgeInsets.all(32),
@@ -102,18 +163,15 @@ class _PeriodicTableViewState extends State<PeriodicTableView> {
                       return Padding(
                         padding: const EdgeInsets.only(right: 4),
                         child: SizedBox(
-                          width: 58,
+                          width: _cellWidth,
                           height: 20,
                           child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                '${col + 1}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                            child: Text(
+                              '${col + 1}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -135,17 +193,14 @@ class _PeriodicTableViewState extends State<PeriodicTableView> {
                         padding: const EdgeInsets.only(right: 4),
                         child: SizedBox(
                           width: 24,
-                          height: 58,
+                          height: _cellHeight,
                           child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                _periodLabel(row),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                            child: Text(
+                              _periodLabel(row),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -154,20 +209,43 @@ class _PeriodicTableViewState extends State<PeriodicTableView> {
                       ...List.generate(18, (col) {
                         final el = _elementGrid[(row, col)];
                         final Widget cell = switch ((row, col)) {
-                          _ when el != null => _TableElementCell(element: el),
-                          (5, 2) => const _TablePlaceholderCell(
+                          _ when el != null => _TableElementCell(
+                            element: el,
+                            brightness: brightness,
+                            onSurfaceVariant: onSurfaceVariant,
+                            largeText: largeText,
+                            dimmed:
+                                _selectedCategory != null &&
+                                el.category != _selectedCategory,
+                          ),
+                          (5, 2) => _TablePlaceholderCell(
                             range: '57-71',
                             label: 'La-Lu',
                             category: 'Lanthanide',
                             targetNumber: 57,
+                            brightness: brightness,
+                            onSurfaceVariant: onSurfaceVariant,
+                            largeText: largeText,
+                            dimmed:
+                                _selectedCategory != null &&
+                                _selectedCategory != 'Lanthanide',
                           ),
-                          (6, 2) => const _TablePlaceholderCell(
+                          (6, 2) => _TablePlaceholderCell(
                             range: '89-103',
                             label: 'Ac-Lr',
                             category: 'Actinide',
                             targetNumber: 89,
+                            brightness: brightness,
+                            onSurfaceVariant: onSurfaceVariant,
+                            largeText: largeText,
+                            dimmed:
+                                _selectedCategory != null &&
+                                _selectedCategory != 'Actinide',
                           ),
-                          _ => const SizedBox(width: 58, height: 58),
+                          _ => const SizedBox(
+                            width: _cellWidth,
+                            height: _cellHeight,
+                          ),
                         };
 
                         return Padding(
@@ -186,55 +264,80 @@ class _PeriodicTableViewState extends State<PeriodicTableView> {
     ),
     );
       },
+    ),
+        ),
+        _buildCategoryLegend(theme),
+      ],
     );
   }
 }
 
 class _TableElementCell extends StatelessWidget {
   final ElementData element;
+  final Brightness brightness;
+  final Color onSurfaceVariant;
+  final bool largeText;
+  final bool dimmed;
 
-  const _TableElementCell({required this.element});
+  const _TableElementCell({
+    required this.element,
+    required this.brightness,
+    required this.onSurfaceVariant,
+    required this.largeText,
+    this.dimmed = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = getCategoryColors(element.category, theme.brightness);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final colors = getCategoryColors(element.category, brightness);
+    final primaryColor = dimmed
+        ? colors.primary.withValues(alpha: 0.22)
+        : colors.primary;
+    final bgColor = dimmed
+        ? colors.background.withValues(alpha: 0.04)
+        : colors.background;
+    final borderColor = dimmed
+        ? colors.border.withValues(alpha: 0.10)
+        : colors.border;
+    final nameColor = dimmed
+        ? onSurfaceVariant.withValues(alpha: 0.22)
+        : onSurfaceVariant;
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(
-          width: 52,
+        Text(
+          '${element.number}',
+          style: TextStyle(
+            fontSize: 9,
+            height: 1.1,
+            fontWeight: FontWeight.w700,
+            color: primaryColor,
+          ),
+        ),
+        Center(
           child: Text(
-            '${element.number}',
+            element.symbol,
             style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-              color: colors.primary,
+              fontSize: 18,
+              height: 1.15,
+              fontWeight: FontWeight.bold,
+              color: primaryColor,
             ),
           ),
         ),
-        Text(
-          element.symbol,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colors.primary,
-          ),
-        ),
-        SizedBox(
-          width: 52,
+        FittedBox(
+          fit: BoxFit.scaleDown,
           child: Text(
             element.name,
             maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 8,
+              fontSize: 8.5,
               fontWeight: FontWeight.w600,
-              color: theme.colorScheme.onSurfaceVariant,
+              color: nameColor,
             ),
           ),
         ),
@@ -252,13 +355,13 @@ class _TableElementCell extends StatelessWidget {
         );
       },
       child: Container(
-        width: 58,
-        height: 58,
-        padding: const EdgeInsets.all(3),
+        width: _PeriodicTableViewState._cellWidth,
+        height: _PeriodicTableViewState._cellHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         decoration: BoxDecoration(
-          color: colors.background,
+          color: bgColor,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: colors.border),
+          border: Border.all(color: borderColor),
         ),
         child: largeText
             ? FittedBox(fit: BoxFit.scaleDown, child: content)
@@ -273,19 +376,37 @@ class _TablePlaceholderCell extends StatelessWidget {
   final String label;
   final String category;
   final int targetNumber;
+  final Brightness brightness;
+  final Color onSurfaceVariant;
+  final bool largeText;
+  final bool dimmed;
 
   const _TablePlaceholderCell({
     required this.range,
     required this.label,
     required this.category,
     required this.targetNumber,
+    required this.brightness,
+    required this.onSurfaceVariant,
+    required this.largeText,
+    this.dimmed = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = getCategoryColors(category, theme.brightness);
-    final largeText = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final colors = getCategoryColors(category, brightness);
+    final primaryColor = dimmed
+        ? colors.primary.withValues(alpha: 0.22)
+        : colors.primary;
+    final bgColor = dimmed
+        ? colors.background.withValues(alpha: 0.04)
+        : colors.background;
+    final borderColor = dimmed
+        ? colors.border.withValues(alpha: 0.10)
+        : colors.border;
+    final labelColor = dimmed
+        ? onSurfaceVariant.withValues(alpha: 0.22)
+        : onSurfaceVariant;
 
     final content = Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -296,7 +417,7 @@ class _TablePlaceholderCell extends StatelessWidget {
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.bold,
-            color: colors.primary,
+            color: primaryColor,
           ),
         ),
         const SizedBox(height: 2),
@@ -305,7 +426,7 @@ class _TablePlaceholderCell extends StatelessWidget {
           style: TextStyle(
             fontSize: 10,
             fontWeight: FontWeight.w600,
-            color: theme.colorScheme.onSurfaceVariant,
+            color: labelColor,
           ),
         ),
       ],
@@ -323,13 +444,13 @@ class _TablePlaceholderCell extends StatelessWidget {
         );
       },
       child: Container(
-        width: 58,
-        height: 58,
-        padding: const EdgeInsets.all(2),
+        width: _PeriodicTableViewState._cellWidth,
+        height: _PeriodicTableViewState._cellHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
         decoration: BoxDecoration(
-          color: colors.background,
+          color: bgColor,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: colors.border),
+          border: Border.all(color: borderColor),
         ),
         child: largeText
             ? FittedBox(fit: BoxFit.scaleDown, child: content)
